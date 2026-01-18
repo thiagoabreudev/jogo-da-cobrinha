@@ -8,7 +8,11 @@
     />
 
     <!-- Jogo em andamento ou pausado -->
-    <div v-if="gameState === 'PLAYING' || gameState === 'PAUSED'" class="min-h-screen flex flex-col">
+    <div
+      v-if="gameState === 'PLAYING' || gameState === 'PAUSED'"
+      ref="gameContainer"
+      class="min-h-screen flex flex-col"
+    >
       <ScorePanel
         :score="score"
         :high-score="highScore"
@@ -24,6 +28,12 @@
         :obstacles="obstacles"
         :direction="direction"
         :is-paused="gameState === 'PAUSED'"
+      />
+
+      <!-- Controles Mobile (botões direcionais) -->
+      <MobileControls
+        :is-touch-device="isTouchDevice"
+        @change-direction="handleMobileDirectionChange"
       />
     </div>
 
@@ -53,17 +63,26 @@
         @play-again="handlePlayAgain"
         @back-to-menu="returnToMenu"
       />
+
+      <!-- Controles Mobile também visíveis no game over (mas não funcionais) -->
+      <MobileControls
+        :is-touch-device="isTouchDevice"
+        @change-direction="() => {}"
+      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import GameMenu from './components/GameMenu.vue'
 import GameBoard from './components/GameBoard.vue'
 import ScorePanel from './components/ScorePanel.vue'
 import GameOver from './components/GameOver.vue'
+import MobileControls from './components/MobileControls.vue'
 import { useGame } from './composables/useGame'
+import { useTouchControls } from './composables/useTouchControls'
+import type { Direction } from './types/game'
 
 const {
   gameState,
@@ -81,6 +100,22 @@ const {
   pauseGame,
   returnToMenu,
 } = useGame()
+
+// Touch controls para dispositivos móveis
+const gameContainer = ref<HTMLElement | null>(null)
+const { isTouchDevice, setupTouchListeners, removeTouchListeners } = useTouchControls(
+  (dir: Direction) => {
+    if (gameState.value === 'PLAYING') {
+      changeDirection(dir)
+    }
+  }
+)
+
+const handleMobileDirectionChange = (dir: Direction) => {
+  if (gameState.value === 'PLAYING') {
+    changeDirection(dir)
+  }
+}
 
 const handleStartGame = (selectedLevel: number) => {
   startGame(selectedLevel)
@@ -133,9 +168,19 @@ const handleKeyDown = (event: KeyboardEvent) => {
 
 onMounted(() => {
   window.addEventListener('keydown', handleKeyDown)
+
+  // Configurar touch listeners para swipe em dispositivos móveis
+  if (gameContainer.value) {
+    setupTouchListeners(gameContainer.value)
+  }
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown)
+
+  // Remover touch listeners
+  if (gameContainer.value) {
+    removeTouchListeners(gameContainer.value)
+  }
 })
 </script>
